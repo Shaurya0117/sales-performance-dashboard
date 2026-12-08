@@ -1,0 +1,16 @@
+{
+  "reconciliation": {
+    "raw_csv_rows": 9994,
+    "quarantined_rows": 1,
+    "sql_fact_rows": 9993,
+    "region_slice_rows": 9993,
+    "raw_csv_sales": 2297200.8603,
+    "quarantined_sales": 281.372,
+    "sql_fact_sales": 2296919.4883,
+    "region_slice_sales_sum": 2296919.4883,
+    "delta_pct_vs_raw": 0.012248,
+    "region_slice_drift": 0.0,
+    "tolerance_pct": 0.1,
+    "status": "PASS"
+  }
+}

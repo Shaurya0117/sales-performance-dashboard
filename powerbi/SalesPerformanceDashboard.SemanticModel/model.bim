@@ -1,0 +1,301 @@
+{
+  "name": "SalesPerformanceDashboard",
+  "compatibilityLevel": 1567,
+  "model": {
+    "culture": "en-US",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "expressions": [
+      {
+        "name": "pProcessedFolder",
+        "kind": "m",
+        "expression": "\"C:\\Users\\shaur\\.gemini\\antigravity\\scratch\\sales-performance-dashboard\\data\\processed\" meta [IsParameterQuery=true, Type=\"Text\", IsParameterQueryRequired=true]"
+      }
+    ],
+    "tables": [
+      {
+        "name": "fact_sales",
+        "columns": [
+          {"name": "sales_key", "dataType": "int64", "sourceColumn": "sales_key"},
+          {"name": "source_row_id", "dataType": "int64", "sourceColumn": "source_row_id"},
+          {"name": "order_id", "dataType": "string", "sourceColumn": "order_id"},
+          {"name": "order_date_key", "dataType": "int64", "sourceColumn": "order_date_key"},
+          {"name": "ship_date_key", "dataType": "int64", "sourceColumn": "ship_date_key"},
+          {"name": "customer_key", "dataType": "int64", "sourceColumn": "customer_key"},
+          {"name": "product_key", "dataType": "int64", "sourceColumn": "product_key"},
+          {"name": "geo_key", "dataType": "int64", "sourceColumn": "geo_key"},
+          {"name": "ship_mode_key", "dataType": "int64", "sourceColumn": "ship_mode_key"},
+          {"name": "sales", "dataType": "double", "sourceColumn": "sales", "formatString": "$#,0.00"},
+          {"name": "quantity", "dataType": "int64", "sourceColumn": "quantity"},
+          {"name": "discount", "dataType": "double", "sourceColumn": "discount", "formatString": "0.0%"},
+          {"name": "profit", "dataType": "double", "sourceColumn": "profit", "formatString": "$#,0.00"},
+          {"name": "ship_days", "dataType": "int64", "sourceColumn": "ship_days"},
+          {"name": "is_loss_order", "dataType": "int64", "sourceColumn": "is_loss_order"},
+          {"name": "profit_margin_pct", "dataType": "double", "sourceColumn": "profit_margin_pct"}
+        ],
+        "partitions": [
+          {
+            "name": "fact_sales",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(pProcessedFolder & \"\\fact_sales.csv\"), [Delimiter=\",\", Columns=16, Encoding=65001, QuoteStyle=QuoteStyle.None]),",
+                "    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {{\"sales_key\", Int64.Type}, {\"source_row_id\", Int64.Type}, {\"order_id\", type text}, {\"order_date_key\", Int64.Type}, {\"ship_date_key\", Int64.Type}, {\"customer_key\", Int64.Type}, {\"product_key\", Int64.Type}, {\"geo_key\", Int64.Type}, {\"ship_mode_key\", Int64.Type}, {\"sales\", type number}, {\"quantity\", Int64.Type}, {\"discount\", type number}, {\"profit\", type number}, {\"ship_days\", Int64.Type}, {\"is_loss_order\", Int64.Type}, {\"profit_margin_pct\", type number}})",
+                "in",
+                "    ChangedType"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_date",
+        "dataCategory": "Time",
+        "columns": [
+          {"name": "date_key", "dataType": "int64", "isKey": true, "sourceColumn": "date_key"},
+          {"name": "full_date", "dataType": "dateTime", "isKey": false, "sourceColumn": "full_date", "formatString": "yyyy-mm-dd"},
+          {"name": "year_num", "dataType": "int64", "sourceColumn": "year_num"},
+          {"name": "quarter_num", "dataType": "int64", "sourceColumn": "quarter_num"},
+          {"name": "quarter_label", "dataType": "string", "sourceColumn": "quarter_label"},
+          {"name": "month_num", "dataType": "int64", "sourceColumn": "month_num"},
+          {"name": "month_name", "dataType": "string", "sourceColumn": "month_name", "sortByColumn": "month_num"},
+          {"name": "year_month", "dataType": "string", "sourceColumn": "year_month"},
+          {"name": "day_of_week", "dataType": "string", "sourceColumn": "day_of_week"},
+          {"name": "is_weekend", "dataType": "int64", "sourceColumn": "is_weekend"}
+        ],
+        "hierarchies": [
+          {
+            "name": "Calendar Hierarchy",
+            "levels": [
+              {"name": "Year", "ordinal": 0, "column": "year_num"},
+              {"name": "Quarter", "ordinal": 1, "column": "quarter_label"},
+              {"name": "Year-Month", "ordinal": 2, "column": "year_month"},
+              {"name": "Date", "ordinal": 3, "column": "full_date"}
+            ]
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_date",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(pProcessedFolder & \"\\dim_date.csv\"), [Delimiter=\",\", Columns=10, Encoding=65001, QuoteStyle=QuoteStyle.None]),",
+                "    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {{\"date_key\", Int64.Type}, {\"full_date\", type date}, {\"year_num\", Int64.Type}, {\"quarter_num\", Int64.Type}, {\"quarter_label\", type text}, {\"month_num\", Int64.Type}, {\"month_name\", type text}, {\"year_month\", type text}, {\"day_of_week\", type text}, {\"is_weekend\", Int64.Type}})",
+                "in",
+                "    ChangedType"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_customer",
+        "columns": [
+          {"name": "customer_key", "dataType": "int64", "isKey": true, "sourceColumn": "customer_key"},
+          {"name": "customer_id", "dataType": "string", "sourceColumn": "customer_id"},
+          {"name": "customer_name", "dataType": "string", "sourceColumn": "customer_name"},
+          {"name": "segment", "dataType": "string", "sourceColumn": "segment"}
+        ],
+        "partitions": [
+          {
+            "name": "dim_customer",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(pProcessedFolder & \"\\dim_customer.csv\"), [Delimiter=\",\", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.None]),",
+                "    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {{\"customer_key\", Int64.Type}, {\"customer_id\", type text}, {\"customer_name\", type text}, {\"segment\", type text}})",
+                "in",
+                "    ChangedType"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_product",
+        "columns": [
+          {"name": "product_key", "dataType": "int64", "isKey": true, "sourceColumn": "product_key"},
+          {"name": "product_id", "dataType": "string", "sourceColumn": "product_id"},
+          {"name": "product_name", "dataType": "string", "sourceColumn": "product_name"},
+          {"name": "category", "dataType": "string", "sourceColumn": "category"},
+          {"name": "sub_category", "dataType": "string", "sourceColumn": "sub_category"}
+        ],
+        "hierarchies": [
+          {
+            "name": "Product Hierarchy",
+            "levels": [
+              {"name": "Category", "ordinal": 0, "column": "category"},
+              {"name": "Sub-Category", "ordinal": 1, "column": "sub_category"},
+              {"name": "Product Name", "ordinal": 2, "column": "product_name"}
+            ]
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_product",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(pProcessedFolder & \"\\dim_product.csv\"), [Delimiter=\",\", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.None]),",
+                "    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {{\"product_key\", Int64.Type}, {\"product_id\", type text}, {\"product_name\", type text}, {\"category\", type text}, {\"sub_category\", type text}})",
+                "in",
+                "    ChangedType"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_geography",
+        "columns": [
+          {"name": "geo_key", "dataType": "int64", "isKey": true, "sourceColumn": "geo_key"},
+          {"name": "country", "dataType": "string", "sourceColumn": "country", "dataCategory": "Country"},
+          {"name": "region", "dataType": "string", "sourceColumn": "region"},
+          {"name": "state", "dataType": "string", "sourceColumn": "state", "dataCategory": "StateOrProvince"},
+          {"name": "city", "dataType": "string", "sourceColumn": "city", "dataCategory": "City"},
+          {"name": "postal_code", "dataType": "string", "sourceColumn": "postal_code", "dataCategory": "PostalCode"}
+        ],
+        "hierarchies": [
+          {
+            "name": "Geography Hierarchy",
+            "levels": [
+              {"name": "Region", "ordinal": 0, "column": "region"},
+              {"name": "State", "ordinal": 1, "column": "state"},
+              {"name": "City", "ordinal": 2, "column": "city"}
+            ]
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_geography",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(pProcessedFolder & \"\\dim_geography.csv\"), [Delimiter=\",\", Columns=6, Encoding=65001, QuoteStyle=QuoteStyle.None]),",
+                "    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {{\"geo_key\", Int64.Type}, {\"country\", type text}, {\"region\", type text}, {\"state\", type text}, {\"city\", type text}, {\"postal_code\", type text}})",
+                "in",
+                "    ChangedType"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_ship_mode",
+        "columns": [
+          {"name": "ship_mode_key", "dataType": "int64", "isKey": true, "sourceColumn": "ship_mode_key"},
+          {"name": "ship_mode", "dataType": "string", "sourceColumn": "ship_mode"},
+          {"name": "sales_channel", "dataType": "string", "sourceColumn": "sales_channel"},
+          {"name": "sla_window", "dataType": "string", "sourceColumn": "sla_window"}
+        ],
+        "partitions": [
+          {
+            "name": "dim_ship_mode",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(pProcessedFolder & \"\\dim_ship_mode.csv\"), [Delimiter=\",\", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.None]),",
+                "    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {{\"ship_mode_key\", Int64.Type}, {\"ship_mode\", type text}, {\"sales_channel\", type text}, {\"sla_window\", type text}})",
+                "in",
+                "    ChangedType"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "_Measures",
+        "columns": [
+          {"name": "MeasureGroup", "dataType": "string", "isHidden": true, "sourceColumn": "MeasureGroup"}
+        ],
+        "measures": [
+          {"name": "Total Sales", "expression": "SUM(fact_sales[sales])", "formatString": "$#,0.00"},
+          {"name": "Total Profit", "expression": "SUM(fact_sales[profit])", "formatString": "$#,0.00"},
+          {"name": "Profit Margin %", "expression": "DIVIDE([Total Profit], [Total Sales], 0)", "formatString": "0.00%"},
+          {"name": "Total Orders", "expression": "DISTINCTCOUNT(fact_sales[order_id])", "formatString": "#,0"},
+          {"name": "Average Order Value", "expression": "DIVIDE([Total Sales], [Total Orders], 0)", "formatString": "$#,0.00"},
+          {"name": "Total Units Sold", "expression": "SUM(fact_sales[quantity])", "formatString": "#,0"},
+          {"name": "Loss Order Lines", "expression": "CALCULATE(COUNTROWS(fact_sales), fact_sales[is_loss_order] = 1)", "formatString": "#,0"},
+          {"name": "Loss Order Rate %", "expression": "DIVIDE([Loss Order Lines], COUNTROWS(fact_sales), 0)", "formatString": "0.00%"},
+          {"name": "Sales MoM %", "expression": "VAR PrevM = CALCULATE([Total Sales], PREVIOUSMONTH(dim_date[full_date])) RETURN DIVIDE([Total Sales] - PrevM, PrevM, BLANK())", "formatString": "+0.0%;-0.0%;0.0%"},
+          {"name": "Sales YoY %", "expression": "VAR PrevY = CALCULATE([Total Sales], SAMEPERIODLASTYEAR(dim_date[full_date])) RETURN DIVIDE([Total Sales] - PrevY, PrevY, BLANK())", "formatString": "+0.0%;-0.0%;0.0%"},
+          {"name": "Sales YTD", "expression": "TOTALYTD([Total Sales], dim_date[full_date])", "formatString": "$#,0.00"},
+          {"name": "Regional Revenue Share %", "expression": "DIVIDE([Total Sales], CALCULATE([Total Sales], ALLSELECTED(dim_geography[region])), 0)", "formatString": "0.00%"}
+        ],
+        "partitions": [
+          {
+            "name": "_Measures",
+            "mode": "import",
+            "source": {
+              "type": "calculated",
+              "expression": "DATATABLE(\"MeasureGroup\", STRING, {{\"Executive KPIs\"}})"
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "fact_to_order_date",
+        "fromTable": "fact_sales",
+        "fromColumn": "order_date_key",
+        "toTable": "dim_date",
+        "toColumn": "date_key"
+      },
+      {
+        "name": "fact_to_ship_date",
+        "fromTable": "fact_sales",
+        "fromColumn": "ship_date_key",
+        "toTable": "dim_date",
+        "toColumn": "date_key",
+        "isActive": false
+      },
+      {
+        "name": "fact_to_customer",
+        "fromTable": "fact_sales",
+        "fromColumn": "customer_key",
+        "toTable": "dim_customer",
+        "toColumn": "customer_key"
+      },
+      {
+        "name": "fact_to_product",
+        "fromTable": "fact_sales",
+        "fromColumn": "product_key",
+        "toTable": "dim_product",
+        "toColumn": "product_key"
+      },
+      {
+        "name": "fact_to_geography",
+        "fromTable": "fact_sales",
+        "fromColumn": "geo_key",
+        "toTable": "dim_geography",
+        "toColumn": "geo_key"
+      },
+      {
+        "name": "fact_to_ship_mode",
+        "fromTable": "fact_sales",
+        "fromColumn": "ship_mode_key",
+        "toTable": "dim_ship_mode",
+        "toColumn": "ship_mode_key"
+      }
+    ]
+  }
+}

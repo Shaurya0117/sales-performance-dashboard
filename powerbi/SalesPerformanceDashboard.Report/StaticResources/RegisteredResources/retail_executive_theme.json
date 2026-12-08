@@ -1,0 +1,19 @@
+{
+  "name": "RetailExecutiveTheme",
+  "dataColors": [
+    "#1D4ED8",
+    "#0F766E",
+    "#D97706",
+    "#DC2626",
+    "#6366F1",
+    "#059669",
+    "#475569",
+    "#0284C7"
+  ],
+  "background": "#F8FAFC",
+  "foreground": "#0F172A",
+  "tableAccent": "#1D4ED8",
+  "good": "#059669",
+  "neutral": "#D97706",
+  "bad": "#DC2626"
+}

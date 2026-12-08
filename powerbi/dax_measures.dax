@@ -1,0 +1,74 @@
+// =============================================================================
+// Sales Performance Dashboard — Power BI DAX Measures Library
+// Model Grain: Order Line Item (FACT_SALES joined to Conformed Star Dimensions)
+// =============================================================================
+
+// 1. Core Executive KPIs (6+ primary cards)
+Total Sales =
+SUM ( fact_sales[sales] )
+
+Total Profit =
+SUM ( fact_sales[profit] )
+
+Profit Margin % =
+DIVIDE ( [Total Profit], [Total Sales], 0 )
+
+Total Orders =
+DISTINCTCOUNT ( fact_sales[order_id] )
+
+Average Order Value =
+DIVIDE ( [Total Sales], [Total Orders], 0 )
+
+Total Units Sold =
+SUM ( fact_sales[quantity] )
+
+Loss Order Lines =
+CALCULATE (
+    COUNTROWS ( fact_sales ),
+    fact_sales[is_loss_order] = 1
+)
+
+Loss Order Rate % =
+DIVIDE ( [Loss Order Lines], COUNTROWS ( fact_sales ), 0 )
+
+// 2. Time-Intelligence & Trend Measures (Monthly Trend, MoM %, YoY %, YTD)
+Sales PM =
+CALCULATE (
+    [Total Sales],
+    PREVIOUSMONTH ( dim_date[full_date] )
+)
+
+Sales MoM % =
+DIVIDE ( [Total Sales] - [Sales PM], [Sales PM], BLANK () )
+
+Sales PY =
+CALCULATE (
+    [Total Sales],
+    SAMEPERIODLASTYEAR ( dim_date[full_date] )
+)
+
+Sales YoY % =
+DIVIDE ( [Total Sales] - [Sales PY], [Sales PY], BLANK () )
+
+Sales YTD =
+TOTALYTD ( [Total Sales], dim_date[full_date] )
+
+// 3. Top-N Ranking & Regional Share Measures
+Product Sales Rank =
+RANKX (
+    ALLSELECTED ( dim_product[product_name] ),
+    [Total Sales],
+    ,
+    DESC,
+    DENSE
+)
+
+Top 10 Product Sales =
+IF ( [Product Sales Rank] <= 10, [Total Sales], BLANK () )
+
+Regional Revenue Share % =
+DIVIDE (
+    [Total Sales],
+    CALCULATE ( [Total Sales], ALLSELECTED ( dim_geography[region] ) ),
+    0
+)

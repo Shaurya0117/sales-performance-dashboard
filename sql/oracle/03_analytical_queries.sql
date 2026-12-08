@@ -1,0 +1,185 @@
+-- =============================================================================
+-- Oracle SQL Script 03: Executive Analytical Queries
+-- Demonstrates Star Schema JOINs, GROUP BY, ROLLUP, and Window Functions
+-- =============================================================================
+
+-- Q1: Executive KPI Summary across the entire Star Schema
+SELECT
+    COUNT(*)                                                AS TOTAL_LINE_ITEMS,
+    COUNT(DISTINCT f.ORDER_ID)                              AS TOTAL_ORDERS,
+    ROUND(SUM(f.SALES), 2)                                  AS TOTAL_SALES,
+    ROUND(SUM(f.PROFIT), 2)                                 AS TOTAL_PROFIT,
+    ROUND(SUM(f.PROFIT) / NULLIF(SUM(f.SALES), 0) * 100, 2) AS PROFIT_MARGIN_PCT,
+    ROUND(SUM(f.SALES) / COUNT(DISTINCT f.ORDER_ID), 2)     AS AVG_ORDER_VALUE,
+    SUM(f.QUANTITY)                                         AS TOTAL_UNITS_SOLD,
+    SUM(f.IS_LOSS_ORDER)                                    AS LOSS_LINE_ITEMS,
+    ROUND(AVG(f.IS_LOSS_ORDER) * 100, 2)                    AS LOSS_LINE_PCT
+FROM FACT_SALES f;
+
+-- Q2: Top 10 Products by Total Sales (RANK, DENSE_RANK, Share %, Profit Margin %)
+WITH product_agg AS (
+    SELECT
+        p.PRODUCT_NAME,
+        p.CATEGORY,
+        p.SUB_CATEGORY,
+        SUM(f.SALES)    AS TOTAL_SALES,
+        SUM(f.PROFIT)   AS TOTAL_PROFIT,
+        SUM(f.QUANTITY) AS UNITS_SOLD,
+        COUNT(DISTINCT f.ORDER_ID) AS ORDER_COUNT
+    FROM FACT_SALES f
+    JOIN DIM_PRODUCT p ON p.PRODUCT_KEY = f.PRODUCT_KEY
+    GROUP BY p.PRODUCT_NAME, p.CATEGORY, p.SUB_CATEGORY
+),
+product_ranked AS (
+    SELECT
+        ROW_NUMBER() OVER (ORDER BY TOTAL_SALES DESC) AS SALES_ROW_NUM,
+        RANK()       OVER (ORDER BY TOTAL_SALES DESC) AS SALES_RANK,
+        DENSE_RANK() OVER (ORDER BY TOTAL_SALES DESC) AS SALES_DENSE_RANK,
+        PRODUCT_NAME,
+        CATEGORY,
+        SUB_CATEGORY,
+        ROUND(TOTAL_SALES, 2)  AS TOTAL_SALES,
+        ROUND(TOTAL_PROFIT, 2) AS TOTAL_PROFIT,
+        ROUND(TOTAL_PROFIT / NULLIF(TOTAL_SALES, 0) * 100, 2) AS MARGIN_PCT,
+        UNITS_SOLD,
+        ORDER_COUNT,
+        ROUND(RATIO_TO_REPORT(TOTAL_SALES) OVER () * 100, 2) AS REVENUE_SHARE_PCT
+    FROM product_agg
+)
+SELECT *
+FROM product_ranked
+WHERE SALES_ROW_NUM <= 10
+ORDER BY SALES_ROW_NUM;
+
+-- Q3: Monthly Sales & Profit Trend with LAG() MoM Growth % and Running YTD Revenue
+WITH monthly_base AS (
+    SELECT
+        d.YEAR_NUM,
+        d.MONTH_NUM,
+        d.YEAR_MONTH,
+        COUNT(DISTINCT f.ORDER_ID) AS ORDERS,
+        SUM(f.SALES)               AS MONTHLY_SALES,
+        SUM(f.PROFIT)              AS MONTHLY_PROFIT
+    FROM FACT_SALES f
+    JOIN DIM_DATE d ON d.DATE_KEY = f.ORDER_DATE_KEY
+    GROUP BY d.YEAR_NUM, d.MONTH_NUM, d.YEAR_MONTH
+)
+SELECT
+    YEAR_MONTH,
+    YEAR_NUM,
+    MONTH_NUM,
+    ORDERS,
+    ROUND(MONTHLY_SALES, 2)  AS MONTHLY_SALES,
+    ROUND(MONTHLY_PROFIT, 2) AS MONTHLY_PROFIT,
+    ROUND(
+        SUM(MONTHLY_SALES) OVER (
+            PARTITION BY YEAR_NUM
+            ORDER BY MONTH_NUM
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ), 2
+    ) AS RUNNING_YTD_SALES,
+    ROUND(LAG(MONTHLY_SALES) OVER (ORDER BY YEAR_MONTH), 2) AS PREV_MONTH_SALES,
+    ROUND(
+        (MONTHLY_SALES - LAG(MONTHLY_SALES) OVER (ORDER BY YEAR_MONTH))
+        / NULLIF(LAG(MONTHLY_SALES) OVER (ORDER BY YEAR_MONTH), 0) * 100,
+        2
+    ) AS MOM_GROWTH_PCT,
+    ROUND(
+        AVG(MONTHLY_SALES) OVER (
+            ORDER BY YEAR_MONTH
+            ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+        ), 2
+    ) AS ROLLING_3M_AVG_SALES
+FROM monthly_base
+ORDER BY YEAR_MONTH;
+
+-- Q4: Regional x Category Revenue & Margin Matrix using GROUP BY ROLLUP and Partition Share
+SELECT
+    NVL(g.REGION, 'ALL REGIONS')     AS REGION,
+    NVL(p.CATEGORY, 'ALL CATEGORIES') AS CATEGORY,
+    COUNT(DISTINCT f.ORDER_ID)        AS ORDERS,
+    ROUND(SUM(f.SALES), 2)            AS TOTAL_SALES,
+    ROUND(SUM(f.PROFIT), 2)           AS TOTAL_PROFIT,
+    ROUND(SUM(f.PROFIT) / NULLIF(SUM(f.SALES), 0) * 100, 2) AS MARGIN_PCT,
+    GROUPING(g.REGION)                AS IS_REGION_SUBTOTAL,
+    GROUPING(p.CATEGORY)              AS IS_CAT_SUBTOTAL
+FROM FACT_SALES f
+JOIN DIM_GEOGRAPHY g ON g.GEO_KEY     = f.GEO_KEY
+JOIN DIM_PRODUCT   p ON p.PRODUCT_KEY = f.PRODUCT_KEY
+GROUP BY ROLLUP (g.REGION, p.CATEGORY)
+ORDER BY IS_REGION_SUBTOTAL, g.REGION, IS_CAT_SUBTOTAL, TOTAL_SALES DESC;
+
+-- Q5: Region Slicer Reconciliation & Window Ranking across States
+SELECT
+    g.REGION,
+    g.STATE,
+    ROUND(SUM(f.SALES), 2) AS STATE_SALES,
+    ROUND(SUM(f.PROFIT), 2) AS STATE_PROFIT,
+    RANK() OVER (PARTITION BY g.REGION ORDER BY SUM(f.SALES) DESC) AS STATE_RANK_IN_REGION,
+    ROUND(SUM(SUM(f.SALES)) OVER (PARTITION BY g.REGION), 2) AS REGION_TOTAL_SALES,
+    ROUND(SUM(f.SALES) / SUM(SUM(f.SALES)) OVER (PARTITION BY g.REGION) * 100, 2) AS PCT_OF_REGION
+FROM FACT_SALES f
+JOIN DIM_GEOGRAPHY g ON g.GEO_KEY = f.GEO_KEY
+GROUP BY g.REGION, g.STATE
+ORDER BY g.REGION, STATE_RANK_IN_REGION;
+
+-- Q6: Pareto (80/20) Product Concentration Analysis
+WITH prod_rev AS (
+    SELECT
+        p.PRODUCT_NAME,
+        p.CATEGORY,
+        SUM(f.SALES) AS SALES
+    FROM FACT_SALES f
+    JOIN DIM_PRODUCT p ON p.PRODUCT_KEY = f.PRODUCT_KEY
+    GROUP BY p.PRODUCT_NAME, p.CATEGORY
+),
+prod_cum AS (
+    SELECT
+        PRODUCT_NAME,
+        CATEGORY,
+        SALES,
+        SUM(SALES) OVER (ORDER BY SALES DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS CUM_SALES,
+        SUM(SALES) OVER () AS GRAND_TOTAL_SALES,
+        ROW_NUMBER() OVER (ORDER BY SALES DESC) AS PROD_RANK,
+        COUNT(*) OVER () AS TOTAL_PRODUCTS
+    FROM prod_rev
+)
+SELECT
+    PROD_RANK,
+    PRODUCT_NAME,
+    CATEGORY,
+    ROUND(SALES, 2) AS SALES,
+    ROUND(CUM_SALES / GRAND_TOTAL_SALES * 100, 2) AS CUM_REVENUE_PCT,
+    CASE WHEN CUM_SALES / GRAND_TOTAL_SALES <= 0.80 THEN 'Top 80% Core' ELSE 'Long Tail 20%' END AS PARETO_TIER
+FROM prod_cum
+WHERE PROD_RANK <= 25
+ORDER BY PROD_RANK;
+
+-- Q7: Discount Band vs Profitability & E-Commerce Fulfillment SLA Breakdown
+SELECT
+    sm.SALES_CHANNEL,
+    sm.SHIP_MODE,
+    CASE
+        WHEN f.DISCOUNT = 0 THEN '0% (No Discount)'
+        WHEN f.DISCOUNT <= 0.20 THEN '1% - 20% (Standard)'
+        WHEN f.DISCOUNT <= 0.40 THEN '21% - 40% (Promotional)'
+        ELSE '> 40% (Deep Clearance)'
+    END AS DISCOUNT_BAND,
+    COUNT(*) AS LINE_ITEMS,
+    ROUND(AVG(f.SHIP_DAYS), 2) AS AVG_SHIP_DAYS,
+    ROUND(SUM(f.SALES), 2) AS TOTAL_SALES,
+    ROUND(SUM(f.PROFIT), 2) AS TOTAL_PROFIT,
+    ROUND(SUM(f.PROFIT) / NULLIF(SUM(f.SALES), 0) * 100, 2) AS MARGIN_PCT,
+    SUM(f.IS_LOSS_ORDER) AS LOSS_LINES
+FROM FACT_SALES f
+JOIN DIM_SHIP_MODE sm ON sm.SHIP_MODE_KEY = f.SHIP_MODE_KEY
+GROUP BY
+    sm.SALES_CHANNEL,
+    sm.SHIP_MODE,
+    CASE
+        WHEN f.DISCOUNT = 0 THEN '0% (No Discount)'
+        WHEN f.DISCOUNT <= 0.20 THEN '1% - 20% (Standard)'
+        WHEN f.DISCOUNT <= 0.40 THEN '21% - 40% (Promotional)'
+        ELSE '> 40% (Deep Clearance)'
+    END
+ORDER BY sm.SALES_CHANNEL, TOTAL_SALES DESC;

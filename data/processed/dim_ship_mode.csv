@@ -1,0 +1,5 @@
+ship_mode_key,ship_mode,sales_channel,sla_window
+1,First Class,Priority Direct,1-3 Days
+2,Same Day,Express E-Commerce,0 Days (Same-Day)
+3,Second Class,Standard E-Commerce,3-5 Days
+4,Standard Class,Economy Retail,5-7 Days
