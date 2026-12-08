@@ -78,7 +78,8 @@ sales-performance-dashboard/
 │   ├── oracle_mirror.py                        # Local SQLite 3.50 Star Schema mirror & SQL view verifier
 │   ├── analytics.py                            # KPIs, Top 10, Monthly Trend, Regional Drill-Down & Pareto
 │   ├── visualizations.py                       # 300-DPI PNG chart & Star Schema ERD generator
-│   └── reporting.py                            # Multi-sheet Excel KPI workbook, JSON audits & Markdown reports
+│   ├── reporting.py                            # Multi-sheet Excel KPI workbook, JSON audits & Markdown reports
+│   └── pdf_reports.py                          # Academic Project Report (7p) & Dataset Proof (2p) PDF generator
 ├── docs/
 │   ├── problem_statement_and_kpis.md           # Business problem, KPI definitions & acceptance criteria
 │   ├── star_schema_diagram.md                  # Mermaid ERD & surrogate-key design rationale
@@ -86,8 +87,8 @@ sales-performance-dashboard/
 │   ├── executive_insights.md                   # Data-backed insights & pricing/inventory recommendations
 │   └── antigravity_demo_video_prompt.md        # Copy-paste Antigravity demo video prompt & storyboard
 ├── outputs/
-│   ├── figures/                                # 5 publication-grade 300-DPI PNG charts
-│   └── reports/                                # sales_kpi_workbook.xlsx, reconciliation_report.json, audit JSON
+│   ├── figures/                                # 300-DPI PNG charts, Star Schema & PDF composite dashboards
+│   └── reports/                                # Submission PDFs, sales_kpi_workbook.xlsx & reconciliation JSONs
 └── tests/
     └── test_sales_pipeline.py                  # Automated QA suite (7 tests covering all edge cases)
 ```
