@@ -1,11 +1,19 @@
 // =============================================================================
 // Sales Performance Dashboard — Power BI DAX Measures Library
-// Model Grain: Order Line Item (FACT_SALES joined to Conformed Star Dimensions)
+// Dataset: retail_customer_sales_dataset.csv (7,000 Conformed Fact Rows)
 // =============================================================================
 
-// 1. Core Executive KPIs (6+ primary cards)
 Total Sales =
 SUM ( fact_sales[sales] )
+
+Total Gross Sales =
+SUM ( fact_sales[gross_sales] )
+
+Total Discount Given =
+SUM ( fact_sales[discount_amount] )
+
+Total Cost =
+SUM ( fact_sales[cost] )
 
 Total Profit =
 SUM ( fact_sales[profit] )
@@ -14,7 +22,7 @@ Profit Margin % =
 DIVIDE ( [Total Profit], [Total Sales], 0 )
 
 Total Orders =
-DISTINCTCOUNT ( fact_sales[order_id] )
+DISTINCTCOUNT ( fact_sales[transaction_id] )
 
 Average Order Value =
 DIVIDE ( [Total Sales], [Total Orders], 0 )
@@ -22,16 +30,16 @@ DIVIDE ( [Total Sales], [Total Orders], 0 )
 Total Units Sold =
 SUM ( fact_sales[quantity] )
 
-Loss Order Lines =
+Returned Orders =
 CALCULATE (
     COUNTROWS ( fact_sales ),
-    fact_sales[is_loss_order] = 1
+    fact_sales[is_returned] = 1
 )
 
-Loss Order Rate % =
-DIVIDE ( [Loss Order Lines], COUNTROWS ( fact_sales ), 0 )
+Return Rate % =
+DIVIDE ( [Returned Orders], COUNTROWS ( fact_sales ), 0 )
 
-// 2. Time-Intelligence & Trend Measures (Monthly Trend, MoM %, YoY %, YTD)
+// Time-Intelligence & Trend Measures
 Sales PM =
 CALCULATE (
     [Total Sales],
@@ -53,7 +61,7 @@ DIVIDE ( [Total Sales] - [Sales PY], [Sales PY], BLANK () )
 Sales YTD =
 TOTALYTD ( [Total Sales], dim_date[full_date] )
 
-// 3. Top-N Ranking & Regional Share Measures
+// Top-N Ranking & Regional Share
 Product Sales Rank =
 RANKX (
     ALLSELECTED ( dim_product[product_name] ),
@@ -62,9 +70,6 @@ RANKX (
     DESC,
     DENSE
 )
-
-Top 10 Product Sales =
-IF ( [Product Sales Rank] <= 10, [Total Sales], BLANK () )
 
 Regional Revenue Share % =
 DIVIDE (

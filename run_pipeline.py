@@ -32,7 +32,7 @@ def main(raw_csv: Path = RAW_CSV_PATH) -> int:
     print(f"[1/6] Loading raw retail CSV: {raw_csv}")
     raw_df = load_raw_csv(raw_csv)
 
-    print("[2/6] Running pandas cleaning & quarantine pipeline...")
+    print("[2/6] Running pandas cleaning, remediation & quarantine pipeline...")
     clean_df, quarantine_df, prod_audit = clean_sales_dataframe(raw_df, source_name=raw_csv.name)
     star_tables = build_star_schema_tables(clean_df)
     export_processed_outputs(clean_df, quarantine_df, star_tables, prod_audit)
@@ -58,20 +58,21 @@ def main(raw_csv: Path = RAW_CSV_PATH) -> int:
     ins_path = write_executive_insights(clean_df)
 
     print("\n=== Pipeline Verification Summary ===")
-    print(f"Raw Rows: {recon['raw_csv_rows']:,} | Quarantined: {recon['quarantined_rows']:,} | Clean/SQL Fact Rows: {recon['sql_fact_rows']:,}")
-    print(f"Raw Total Sales:   ${recon['raw_csv_sales']:,.4f}")
-    print(f"SQL Total Sales:   ${recon['sql_fact_sales']:,.4f} (Delta: {recon['delta_pct_vs_raw']:.6f}%)")
-    print(f"Region Slice Sum:  ${recon['region_slice_sales_sum']:,.4f} (Drift: ${recon['region_slice_drift']:.4f})")
-    print(f"Reconciliation:    {recon['status']} (Tolerance <= {recon['tolerance_pct']}%)")
-    print(f"Charts generated:  {len(charts)} files")
-    print(f"Excel KPI report:  {xlsx_path}")
-    print(f"Data Quality Doc:  {dq_path}")
-    print(f"Insights Doc:      {ins_path}")
+    print(f"Raw Rows: {recon['raw_csv_rows']:,} | Quarantined Dups: {recon['quarantined_rows']:,} | Clean/SQL Fact Rows: {recon['sql_fact_rows']:,}")
+    print(f"Raw Un-Dedup Sales:  ₹{recon['raw_csv_sales']:,.2f}")
+    print(f"Dedup Source Sales:  ₹{recon['dedup_source_sales']:,.2f}")
+    print(f"SQL Fact Sales:      ₹{recon['sql_fact_sales']:,.2f} (Delta: {recon['delta_pct_vs_dedup_source']:.6f}%)")
+    print(f"Region Slice Sum:    ₹{recon['region_slice_sales_sum']:,.2f} (Drift: ₹{recon['region_slice_drift']:.4f})")
+    print(f"Reconciliation Gate: {recon['status']} (Tolerance <= {recon['tolerance_pct']}%)")
+    print(f"Charts generated:    {len(charts)} files")
+    print(f"Excel KPI report:    {xlsx_path}")
+    print(f"Data Quality Doc:    {dq_path}")
+    print(f"Insights Doc:        {ins_path}")
     return 0 if recon["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run Sales Performance Dashboard ETL & Analytics Pipeline.")
-    parser.add_argument("--raw-csv", type=Path, default=RAW_CSV_PATH, help="Path to raw Kaggle retail CSV")
+    parser.add_argument("--raw-csv", type=Path, default=RAW_CSV_PATH, help="Path to raw retail CSV")
     args = parser.parse_args()
     raise SystemExit(main(args.raw_csv))

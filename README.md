@@ -1,8 +1,8 @@
 # Sales Performance Dashboard (Retail & E-Commerce)
 
-An industry-grade, end-to-end **Retail & E-Commerce Sales Analytics & Reconciliation Platform** built with **Python (`pandas`)**, **Oracle SQL (Star Schema DDL, SQL\*Loader, Window Functions, Reconciliation Views)**, **Power BI Project (`.pbip` / TMSL / DAX / Power Query M)**, and an interactive **Streamlit + Plotly Mirror**.
+An industry-grade, end-to-end **Indian Retail & E-Commerce Sales Analytics & Reconciliation Platform** built on the **7,084-row College Retail Customer Sales CSV (`data/raw/retail_customer_sales_dataset.csv`, 1.28 MB)** using **Python (`pandas`)**, **Oracle SQL (Star Schema DDL, SQL\*Loader, Window Functions, Reconciliation Views)**, **Power BI Project (`.pbip` / TMSL / DAX / Power Query M)**, and an interactive **Streamlit + Plotly Mirror**.
 
-Every metric reconciles across **Raw Kaggle CSV → Clean Pandas Output → SQL Star Schema Warehouse → Interactive Dashboard** within **`0.0122%`** (far tighter than the `0.1%` acceptance gate, with **`$0.00` drift** between the SQL warehouse, Region slicer totals, and BI layer).
+After quarantining `84` duplicate transactions (`61` exact + `23` format-variant duplicates totaling `₹788,081.82`), standardizing `426` region/gender casing anomalies (`Sth`, `Nort`, `M`, `F`), parsing `952` non-ISO dates (`DD-Mon-YYYY`, `DD/MM/YYYY`, `MM-DD-YYYY`), mathematically recovering `76` corrupted/null discounts (`0.00` residual), and remediating `120` delivery anomalies, every metric reconciles across **Clean CSV → SQL Star Schema (`FACT_SALES`) → Region Slicer Sum → Interactive Dashboard** with **`0.0000%` drift (`<= 0.1%` gate PASS)** and **`₹0.00` accounting residual** against the raw source.
 
 ---
 
@@ -10,14 +10,14 @@ Every metric reconciles across **Raw Kaggle CSV → Clean Pandas Output → SQL 
 
 | KPI / Criterion | Target | Verified Production Value |
 |---|---|---|
-| **Total Sales (Gross Revenue)** | Match source within `0.1%` | **$2,296,919.49** (`0.0122%` vs Raw `$2,297,200.86` after quarantining 1 duplicate) |
-| **Total Profit** | Net operating profit | **$286,409.08** |
-| **Profit Margin %** | Portfolio profitability | **12.47%** |
-| **Total Orders** | Unique orders | **5,009** (`9,993` verified order lines) |
-| **Average Order Value (AOV)** | Revenue / Order | **$458.56** |
-| **Total Units Sold** | Aggregate quantity | **37,871** (`1,870` loss-making lines flagged `IS_LOSS_ORDER = 1`) |
-| **KPIs & Interactive Slicers** | `>= 5` KPIs, `>= 3` slicers | **6 KPI cards** + **5 slicers** (`Region`, `Category`, `Segment`, `Ship Mode`, `Date Range`) |
-| **Top 10 Products & Monthly Trend** | Python & SQL exact parity | **10/10 Top Products** & **48/48 Months** (`2014-01` to `2017-12`) verified |
+| **Total Net Sales** | Reconcile within `0.1%` | **₹76,731,189.27** (`0.0000%` vs dedup source; `₹77.52M raw - ₹788K dups = ₹76.73M`) |
+| **Total Profit & Gross Margin** | Profitability scorecard | **₹25,127,882.66** (**32.75%** margin; Total Cost **₹51,603,306.61**) |
+| **Total Orders (Unique)** | Deduplicated transactions | **7,000** (`1,576` unique customers across `48` Indian cities & `16` states) |
+| **Average Order Value (AOV)** | Net Sales / Orders | **₹10,961.60** |
+| **Total Units Sold** | Aggregate quantity | **21,068** |
+| **Return Rate & Exposure** | Reverse-logistics tracking | **12.57%** (`880` returned orders) |
+| **KPIs & Interactive Slicers** | `>= 5` KPIs, `>= 3` slicers | **6 KPI cards** + **5 slicers** (`Region`, `Category`, `Segment`, `Payment Method`, `Date Range`) |
+| **Top 10 Products & Monthly Trend** | Python & SQL exact parity | **10/10 Top Products** & **24/24 Months** (`2023-01` to `2024-12`) verified |
 
 ---
 
@@ -26,11 +26,7 @@ Every metric reconciles across **Raw Kaggle CSV → Clean Pandas Output → SQL 
 ![Kimball Star Schema Diagram](outputs/figures/star_schema_diagram.png)
 
 ### Key Data Engineering Safeguard
-Profiling the raw Kaggle Sample Superstore dataset (`9,994` rows) uncovered two subtle schema traps:
-1. **32 `Product ID` values** map to 2 different `Product Name` strings (`1,862` IDs vs `1,894` unique `(Product ID, Product Name, Category, Sub-Category)` tuples).
-2. **1 `Postal Code`** maps to multiple cities.
-
-Using synthetic surrogate keys (`PRODUCT_KEY`, `GEO_KEY`) over composite natural keys prevents `ORA-00001` unique-constraint failures and guarantees **zero join fan-out** (`9,993` clean rows = `9,993` fact rows).
+Profiling `retail_customer_sales_dataset.csv` revealed that **1,296 `Customer_ID` profiles** purchase across multiple `Customer_Segment` tiers (`Consumer`, `Corporate`, `Home Office`). Modeling `Customer_Segment`, `Payment_Method`, and `Delivery_Mode` in **`DIM_CHANNEL_SEGMENT`** keeps **`DIM_CUSTOMER`** strictly `1:1` on `Customer_ID` (`1,576` rows) and guarantees **zero join fan-out** (`7,000` clean rows = `7,000` fact rows).
 
 ---
 
@@ -40,9 +36,9 @@ Using synthetic surrogate keys (`PRODUCT_KEY`, `GEO_KEY`) over composite natural
 |---|---|
 | ![Monthly Trend](outputs/figures/01_monthly_sales_and_profit_trend.png) | ![Top 10 Products](outputs/figures/02_top_10_products_revenue.png) |
 
-| Regional & Sub-Category Performance | Discount Margin Collapse & Reconciliation |
+| Regional & Category Performance | Payment Methods & Cross-Layer Reconciliation |
 |---|---|
-| ![Regional & Category](outputs/figures/03_regional_category_performance.png) | ![Discount & Reconciliation](outputs/figures/04_discount_impact_and_reconciliation.png) |
+| ![Regional & Category](outputs/figures/03_regional_category_performance.png) | ![Payment & Reconciliation](outputs/figures/04_payment_and_reconciliation.png) |
 
 ---
 
@@ -54,27 +50,27 @@ sales-performance-dashboard/
 ├── run_pipeline.py                             # End-to-end ETL, SQLite Star Schema mirror, charts & reporting CLI
 ├── requirements.txt
 ├── data/
-│   ├── raw/kaggle_superstore.csv               # Authentic 9,994-row Kaggle Sample Superstore CSV ($2,297,200.86)
-│   ├── test_fixtures/dirty_retail_test_batch.csv # 116-row QA stress test (nulls, dups, negatives, bad dates/currency)
+│   ├── raw/retail_customer_sales_dataset.csv   # 7,084-row college retail CSV (1.28 MB, dirty anomalies included)
+│   ├── test_fixtures/dirty_retail_test_batch.csv # 114-row QA stress test (nulls, dups, negatives, impossible dates)
 │   └── processed/                              # Clean CSV, Star Schema CSVs, quarantine log, sales_warehouse.db
 ├── notebooks/
 │   └── 01_retail_sales_cleaning_and_eda.ipynb  # Executed EDA, profiling & reconciliation notebook
 ├── sql/oracle/
 │   ├── 01_ddl_star_schema.sql                  # Oracle 19c/21c/23ai Star Schema DDL + constraints + indexes
-│   ├── 02_superstore_stg.ctl                   # SQL*Loader bulk ingestion control file
+│   ├── 02_retail_sales_stg.ctl                 # SQL*Loader bulk ingestion control file
 │   ├── 02_load_and_transform.sql               # Quarantine ELT + MERGE dimensions + deduplicated FACT_SALES load
-│   ├── 03_analytical_queries.sql               # Joins, ROLLUP, RANK(), LAG(), Running YTD & Pareto 80/20 queries
+│   ├── 03_analytical_queries.sql               # Joins, ROLLUP, RANK(), LAG(), Running YTD & Delivery SLA queries
 │   └── 04_views_and_reconciliation.sql         # Executive views & VW_RECONCILIATION_AUDIT gate
 ├── powerbi/
 │   ├── SalesPerformanceDashboard.pbip          # Power BI Project pointer
-│   ├── SalesPerformanceDashboard.SemanticModel/# TMSL model.bim (Star Schema, hierarchies, 12 DAX measures)
+│   ├── SalesPerformanceDashboard.SemanticModel/# TMSL model.bim (Star Schema, hierarchies, 13 DAX measures)
 │   ├── SalesPerformanceDashboard.Report/       # 3-page PBIR-Legacy layout + custom retail theme
 │   ├── dax_measures.dax                        # Standalone DAX measure library
 │   ├── power_query_m.pq                        # Power Query M scripts (CSV & Oracle Database connectors)
 │   └── POWERBI_BUILD_AND_PBIX_GUIDE.md         # Step-by-step instructions to save compiled .pbix in Power BI Desktop
 ├── src/
 │   ├── config.py                               # Schema rules, thresholds, reconciliation tolerance (0.1%)
-│   ├── cleaning_pipeline.py                    # Pandas cleaning, normalization, quarantine & Star Schema builder
+│   ├── cleaning_pipeline.py                    # Pandas cleaning, remediation, quarantine & Star Schema builder
 │   ├── oracle_mirror.py                        # Local SQLite 3.50 Star Schema mirror & SQL view verifier
 │   ├── analytics.py                            # KPIs, Top 10, Monthly Trend, Regional Drill-Down & Pareto
 │   ├── visualizations.py                       # 300-DPI PNG chart & Star Schema ERD generator
@@ -82,9 +78,9 @@ sales-performance-dashboard/
 │   └── pdf_reports.py                          # Academic Project Report (7p) & Dataset Proof (2p) PDF generator
 ├── docs/
 │   ├── problem_statement_and_kpis.md           # Business problem, KPI definitions & acceptance criteria
-│   ├── star_schema_diagram.md                  # Mermaid ERD & surrogate-key design rationale
+│   ├── star_schema_diagram.md                  # Mermaid ERD & fan-out prevention rationale
 │   ├── data_quality_report.md                  # Production + Dirty-Batch QA audit & reconciliation matrix
-│   ├── executive_insights.md                   # Data-backed insights & pricing/inventory recommendations
+│   ├── executive_insights.md                   # Data-backed insights & business recommendations
 │   └── antigravity_demo_video_prompt.md        # Copy-paste Antigravity demo video prompt & storyboard
 ├── outputs/
 │   ├── figures/                                # 300-DPI PNG charts, Star Schema & PDF composite dashboards
@@ -104,10 +100,13 @@ pip install -r requirements.txt
 # 2. Run the full ETL, Star Schema build, SQL reconciliation, charts & reporting pipeline
 python run_pipeline.py
 
-# 3. Run automated QA & reconciliation tests
+# 3. Generate both academic submission PDFs
+python src/pdf_reports.py
+
+# 4. Run automated QA & reconciliation tests
 python -m unittest discover -s tests -v
 
-# 4. Launch the interactive dashboard (mirroring Power BI KPIs, slicers & drill-down)
+# 5. Launch the interactive dashboard (mirroring Power BI KPIs, slicers & drill-down)
 streamlit run app.py
 ```
 
@@ -115,10 +114,10 @@ streamlit run app.py
 
 ## Key Business Findings
 
-1. **Discounting >20% Destroys Profit:** Full-price orders (`0%` discount) earn **+$320,987.60** at a **29.51% margin** with `0%` loss lines, whereas orders discounted `>20%` (`1,392` lines) lose **-$135,364.00** overall — with a **100% loss rate** above `40%` discount (`-77.40%` margin).
-2. **Furniture Sub-Category Drag:** `Tables` (**-$17,725.48** net loss, `26.1%` avg discount) and `Bookcases` (**-$3,472.56** net loss) offset strong gains in `Copiers`, `Phones`, and `Accessories`.
-3. **Regional Margin Divergence:** **West** leads revenue (**$725,457.82**, `31.58%` share) and margin (**14.94%**), while **Central** lags at **7.92%** margin despite **$501,239.89** in sales.
-4. **Pareto Concentration:** **420 of 1,850 products (22.7%)** generate **80% of total revenue**, led by `Canon imageCLASS 2200 Advanced Copier` (**$61,599.82** sales, `40.91%` margin).
+1. **Electronics & Furniture Drive 83.01% of Revenue:** `Electronics` (`₹37.64M`, `49.05%`) and `Furniture` (`₹26.06M`, `33.96%`) dominate top-line sales and profit at `32.8%` margins, led by `LED Monitor` (`₹7.86M`) and `Wireless Mouse` (`₹7.74M`).
+2. **Balanced Regional Performance Led by East & West:** `East` generates `₹20.02M` (`26.09%`, `33.01%` margin, lowest `11.87%` return rate), while `West` handles the highest order volume (`1,798` orders, `₹19.76M`).
+3. **Festive Q4 Seasonality Peak:** Revenue peaks in **October 2024 (`₹3.86M`, `+20.70%` MoM)** across `314` orders.
+4. **Return Rate & Payment Mix:** `Cash on Delivery` (`21.21%`) and `UPI` (`20.61%`) lead checkout volume, while `880` returned transactions (`12.57%`) highlight reverse-logistics savings opportunities in `Clothing` (`13.50%`) and `Furniture` (`13.18%`).
 
 ---
 

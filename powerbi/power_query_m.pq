@@ -4,33 +4,40 @@
 // Option B: Connect Directly to Oracle Database Star Schema Views / Tables
 // =============================================================================
 
-// --- Parameter: pDataFolder (Update in Power BI Desktop -> Edit Parameters) ---
+// --- Parameter: pProcessedFolder (Update in Power BI Desktop -> Edit Parameters) ---
 let
-    pDataFolder = "C:\Users\shaur\.gemini\antigravity\scratch\sales-performance-dashboard\data\processed" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+    pProcessedFolder = "C:\Users\shaur\.gemini\antigravity\scratch\sales-performance-dashboard\data\processed" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 in
-    pDataFolder
+    pProcessedFolder
 
 // --- Option A1: fact_sales (CSV Star Schema) ---
 let
-    Source = Csv.Document(File.Contents(pDataFolder & "\fact_sales.csv"), [Delimiter=",", Columns=16, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+    Source = Csv.Document(File.Contents(pProcessedFolder & "\fact_sales.csv"), [Delimiter=",", Columns=23, Encoding=65001, QuoteStyle=QuoteStyle.None]),
     PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
     Typed = Table.TransformColumnTypes(PromotedHeaders, {
         {"sales_key", Int64.Type},
-        {"source_row_id", Int64.Type},
-        {"order_id", type text},
+        {"transaction_id", type text},
         {"order_date_key", Int64.Type},
-        {"ship_date_key", Int64.Type},
+        {"delivery_date_key", Int64.Type},
         {"customer_key", Int64.Type},
         {"product_key", Int64.Type},
         {"geo_key", Int64.Type},
-        {"ship_mode_key", Int64.Type},
-        {"sales", type number},
+        {"channel_key", Int64.Type},
         {"quantity", Int64.Type},
+        {"unit_price", type number},
         {"discount", type number},
+        {"gross_sales", type number},
+        {"discount_amount", type number},
+        {"sales", type number},
+        {"cost", type number},
         {"profit", type number},
-        {"ship_days", Int64.Type},
+        {"profit_margin_pct", type number},
+        {"delivery_days", Int64.Type},
+        {"customer_rating", type number},
+        {"satisfaction_level", type text},
+        {"is_returned", Int64.Type},
         {"is_loss_order", Int64.Type},
-        {"profit_margin_pct", type number}
+        {"is_delivery_anomaly", Int64.Type}
     })
 in
     Typed

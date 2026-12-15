@@ -1,52 +1,51 @@
 -- =============================================================================
--- Oracle SQL Script 04: Reporting Views & Cross-Layer Reconciliation Gate
+-- Oracle SQL Script 04: Production Views & Cross-Layer Reconciliation Gate
 -- =============================================================================
 
--- View 1: Executive KPI Scorecard View (for Power BI DirectQuery / Import)
 CREATE OR REPLACE VIEW VW_KPI_EXECUTIVE_SUMMARY AS
 SELECT
-    COUNT(*)                                                AS LINE_ITEM_COUNT,
-    COUNT(DISTINCT f.ORDER_ID)                              AS TOTAL_ORDERS,
+    COUNT(*)                                                AS TOTAL_TRANSACTIONS,
     COUNT(DISTINCT f.CUSTOMER_KEY)                          AS ACTIVE_CUSTOMERS,
-    ROUND(SUM(f.SALES), 4)                                  AS TOTAL_SALES,
-    ROUND(SUM(f.PROFIT), 4)                                 AS TOTAL_PROFIT,
+    ROUND(SUM(f.GROSS_SALES), 2)                            AS TOTAL_GROSS_SALES,
+    ROUND(SUM(f.DISCOUNT_AMOUNT), 2)                        AS TOTAL_DISCOUNT_AMOUNT,
+    ROUND(SUM(f.SALES), 2)                                  AS TOTAL_SALES,
+    ROUND(SUM(f.COST), 2)                                   AS TOTAL_COST,
+    ROUND(SUM(f.PROFIT), 2)                                 AS TOTAL_PROFIT,
     ROUND(SUM(f.PROFIT) / NULLIF(SUM(f.SALES), 0) * 100, 2) AS PROFIT_MARGIN_PCT,
-    ROUND(SUM(f.SALES) / COUNT(DISTINCT f.ORDER_ID), 2)     AS AVERAGE_ORDER_VALUE,
+    ROUND(SUM(f.SALES) / COUNT(*), 2)                       AS AVERAGE_ORDER_VALUE,
     SUM(f.QUANTITY)                                         AS TOTAL_UNITS_SOLD,
-    SUM(f.IS_LOSS_ORDER)                                    AS LOSS_LINE_COUNT,
-    ROUND(AVG(f.IS_LOSS_ORDER) * 100, 2)                    AS LOSS_LINE_PCT
+    SUM(f.IS_RETURNED)                                      AS RETURNED_ORDERS,
+    ROUND(AVG(f.IS_RETURNED) * 100, 2)                      AS RETURN_RATE_PCT
 FROM FACT_SALES f;
 
--- View 2: Top 10 Products View
 CREATE OR REPLACE VIEW VW_TOP_10_PRODUCTS AS
 SELECT *
 FROM (
     SELECT
         RANK() OVER (ORDER BY SUM(f.SALES) DESC) AS PRODUCT_RANK,
         p.PRODUCT_NAME,
-        p.CATEGORY,
-        p.SUB_CATEGORY,
+        p.PRODUCT_CATEGORY,
+        COUNT(*)        AS ORDERS,
+        SUM(f.QUANTITY) AS UNITS_SOLD,
         ROUND(SUM(f.SALES), 2)  AS TOTAL_SALES,
         ROUND(SUM(f.PROFIT), 2) AS TOTAL_PROFIT,
-        SUM(f.QUANTITY)         AS UNITS_SOLD,
         ROUND(SUM(f.PROFIT) / NULLIF(SUM(f.SALES), 0) * 100, 2) AS PROFIT_MARGIN_PCT
     FROM FACT_SALES f
     JOIN DIM_PRODUCT p ON p.PRODUCT_KEY = f.PRODUCT_KEY
-    GROUP BY p.PRODUCT_NAME, p.CATEGORY, p.SUB_CATEGORY
+    GROUP BY p.PRODUCT_NAME, p.PRODUCT_CATEGORY
 )
 WHERE PRODUCT_RANK <= 10;
 
--- View 3: Monthly Trend View (with MoM % and Running YTD)
 CREATE OR REPLACE VIEW VW_MONTHLY_SALES_TREND AS
 WITH m AS (
     SELECT
         d.YEAR_NUM,
         d.MONTH_NUM,
         d.YEAR_MONTH,
-        COUNT(DISTINCT f.ORDER_ID) AS ORDERS,
-        SUM(f.SALES)               AS MONTHLY_SALES,
-        SUM(f.PROFIT)              AS MONTHLY_PROFIT,
-        SUM(f.QUANTITY)            AS MONTHLY_UNITS
+        COUNT(*)        AS ORDERS,
+        SUM(f.SALES)    AS MONTHLY_SALES,
+        SUM(f.PROFIT)   AS MONTHLY_PROFIT,
+        SUM(f.QUANTITY) AS MONTHLY_UNITS
     FROM FACT_SALES f
     JOIN DIM_DATE d ON d.DATE_KEY = f.ORDER_DATE_KEY
     GROUP BY d.YEAR_NUM, d.MONTH_NUM, d.YEAR_MONTH
@@ -67,83 +66,61 @@ SELECT
     ) AS MOM_GROWTH_PCT
 FROM m;
 
--- View 4: Regional & Category Slicer View
 CREATE OR REPLACE VIEW VW_REGION_CATEGORY_MATRIX AS
 SELECT
     g.REGION,
     g.STATE,
-    p.CATEGORY,
-    p.SUB_CATEGORY,
-    c.SEGMENT,
-    sm.SHIP_MODE,
-    sm.SALES_CHANNEL,
+    g.CITY,
+    p.PRODUCT_CATEGORY,
+    p.PRODUCT_NAME,
+    cs.CUSTOMER_SEGMENT,
+    cs.PAYMENT_METHOD,
+    cs.DELIVERY_MODE,
     d.YEAR_NUM,
     d.YEAR_MONTH,
-    COUNT(DISTINCT f.ORDER_ID) AS ORDER_COUNT,
-    COUNT(*)                   AS LINE_COUNT,
-    ROUND(SUM(f.SALES), 4)     AS TOTAL_SALES,
-    ROUND(SUM(f.PROFIT), 4)    AS TOTAL_PROFIT,
-    SUM(f.QUANTITY)            AS TOTAL_UNITS,
-    SUM(f.IS_LOSS_ORDER)       AS LOSS_LINES
+    COUNT(*)               AS ORDERS,
+    ROUND(SUM(f.SALES), 2) AS TOTAL_SALES,
+    ROUND(SUM(f.PROFIT), 2) AS TOTAL_PROFIT,
+    SUM(f.QUANTITY)        AS TOTAL_UNITS,
+    SUM(f.IS_RETURNED)     AS RETURNED_ORDERS
 FROM FACT_SALES f
-JOIN DIM_DATE      d  ON d.DATE_KEY      = f.ORDER_DATE_KEY
-JOIN DIM_GEOGRAPHY g  ON g.GEO_KEY       = f.GEO_KEY
-JOIN DIM_PRODUCT   p  ON p.PRODUCT_KEY   = f.PRODUCT_KEY
-JOIN DIM_CUSTOMER  c  ON c.CUSTOMER_KEY  = f.CUSTOMER_KEY
-JOIN DIM_SHIP_MODE sm ON sm.SHIP_MODE_KEY = f.SHIP_MODE_KEY
+JOIN DIM_DATE            d  ON d.DATE_KEY    = f.ORDER_DATE_KEY
+JOIN DIM_GEOGRAPHY       g  ON g.GEO_KEY     = f.GEO_KEY
+JOIN DIM_PRODUCT         p  ON p.PRODUCT_KEY = f.PRODUCT_KEY
+JOIN DIM_CHANNEL_SEGMENT cs ON cs.CHANNEL_KEY = f.CHANNEL_KEY
 GROUP BY
-    g.REGION, g.STATE, p.CATEGORY, p.SUB_CATEGORY,
-    c.SEGMENT, sm.SHIP_MODE, sm.SALES_CHANNEL, d.YEAR_NUM, d.YEAR_MONTH;
+    g.REGION, g.STATE, g.CITY, p.PRODUCT_CATEGORY, p.PRODUCT_NAME,
+    cs.CUSTOMER_SEGMENT, cs.PAYMENT_METHOD, cs.DELIVERY_MODE, d.YEAR_NUM, d.YEAR_MONTH;
 
--- View 5: Automated Reconciliation Audit View (Staging vs Quarantine vs Fact vs Region Sum)
 CREATE OR REPLACE VIEW VW_RECONCILIATION_AUDIT AS
-WITH stg_totals AS (
-    SELECT
-        COUNT(*) AS RAW_ROWS,
-        ROUND(SUM(TO_NUMBER(REGEXP_REPLACE(TRIM(SALES_TXT), '[\$,\s]', '') DEFAULT 0 ON CONVERSION ERROR)), 4) AS RAW_SALES
-    FROM STG_SUPERSTORE_RAW
+WITH stg AS (
+    SELECT COUNT(*) AS RAW_ROWS,
+           ROUND(SUM(TO_NUMBER(REGEXP_REPLACE(TRIM(SALES_TXT), '[₹\$,\s]', '') DEFAULT 0 ON CONVERSION ERROR)), 2) AS RAW_SALES
+    FROM STG_RETAIL_SALES_RAW
 ),
-quar_totals AS (
-    SELECT
-        COUNT(*) AS QUARANTINE_ROWS,
-        ROUND(NVL(SUM(TO_NUMBER(REGEXP_REPLACE(TRIM(RAW_SALES_TXT), '[\$,\s]', '') DEFAULT 0 ON CONVERSION ERROR)), 0), 4) AS QUARANTINE_SALES
+quar AS (
+    SELECT COUNT(*) AS QUAR_ROWS,
+           ROUND(NVL(SUM(TO_NUMBER(REGEXP_REPLACE(TRIM(RAW_SALES_TXT), '[₹\$,\s]', '') DEFAULT 0 ON CONVERSION ERROR)), 0), 2) AS QUAR_SALES
     FROM ETL_QUARANTINE_LOG
 ),
-fact_totals AS (
-    SELECT
-        COUNT(*) AS FACT_ROWS,
-        ROUND(SUM(SALES), 4) AS FACT_SALES
-    FROM FACT_SALES
+fact AS (
+    SELECT COUNT(*) AS FACT_ROWS, ROUND(SUM(SALES), 2) AS FACT_SALES FROM FACT_SALES
 ),
-region_sum AS (
-    SELECT
-        COUNT(*) AS REGION_SLICE_ROWS,
-        ROUND(SUM(LINE_SALES), 4) AS REGION_SLICE_SALES
-    FROM (
-        SELECT g.REGION, f.SALES AS LINE_SALES
-        FROM FACT_SALES f
-        JOIN DIM_GEOGRAPHY g ON g.GEO_KEY = f.GEO_KEY
-    )
+reg AS (
+    SELECT COUNT(*) AS REG_ROWS, ROUND(SUM(f.SALES), 2) AS REG_SALES
+    FROM FACT_SALES f JOIN DIM_GEOGRAPHY g ON g.GEO_KEY = f.GEO_KEY
 )
 SELECT
-    s.RAW_ROWS,
-    q.QUARANTINE_ROWS,
-    f.FACT_ROWS,
-    r.REGION_SLICE_ROWS,
-    s.RAW_SALES,
-    q.QUARANTINE_SALES,
-    f.FACT_SALES,
-    r.REGION_SLICE_SALES,
-    ROUND(ABS(f.FACT_SALES - s.RAW_SALES) / NULLIF(s.RAW_SALES, 0) * 100, 6) AS DELTA_PCT_VS_RAW,
-    ROUND(ABS(r.REGION_SLICE_SALES - f.FACT_SALES), 6) AS REGION_SLICE_DRIFT,
+    s.RAW_ROWS, q.QUAR_ROWS, f.FACT_ROWS, r.REG_ROWS,
+    s.RAW_SALES, q.QUAR_SALES, f.FACT_SALES, r.REG_SALES,
+    ROUND(ABS((f.FACT_SALES + q.QUAR_SALES) - s.RAW_SALES), 4) AS GROSS_ACCOUNTING_RESIDUAL,
+    ROUND(ABS(f.FACT_SALES - (s.RAW_SALES - q.QUAR_SALES)) / NULLIF(s.RAW_SALES - q.QUAR_SALES, 0) * 100, 6) AS DELTA_PCT_VS_DEDUP_SOURCE,
+    ROUND(ABS(r.REG_SALES - f.FACT_SALES), 4) AS REGION_SLICE_DRIFT,
     CASE
-        WHEN ABS(f.FACT_SALES - s.RAW_SALES) / NULLIF(s.RAW_SALES, 0) * 100 <= 0.1
-         AND ABS(r.REGION_SLICE_SALES - f.FACT_SALES) < 0.01
-         AND (s.RAW_ROWS - q.QUARANTINE_ROWS) = f.FACT_ROWS
+        WHEN ABS((f.FACT_SALES + q.QUAR_SALES) - s.RAW_SALES) < 0.05
+         AND ABS(r.REG_SALES - f.FACT_SALES) < 0.05
+         AND (s.RAW_ROWS - q.QUAR_ROWS) = f.FACT_ROWS
         THEN 'PASS'
         ELSE 'FAIL'
     END AS RECONCILIATION_STATUS
-FROM stg_totals s
-CROSS JOIN quar_totals q
-CROSS JOIN fact_totals f
-CROSS JOIN region_sum r;
+FROM stg s CROSS JOIN quar q CROSS JOIN fact f CROSS JOIN reg r;

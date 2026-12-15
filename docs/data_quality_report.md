@@ -1,63 +1,60 @@
 # Data Quality & Cross-Layer Reconciliation Report
 
-## 1. Production Dataset Audit (`kaggle_superstore.csv`)
+## 1. Production Dataset Audit (`retail_customer_sales_dataset.csv`)
 
-| Quality Metric | Value | Status / Notes |
+| Quality Metric | Value | Remediation / Audit Action |
 |---|---|---|
-| Raw CSV Rows | 9,994 | Kaggle Sample Superstore baseline |
-| Raw Total Sales | $2,297,200.8603 | Canonical source total |
-| Null Required Fields Quarantined | 0 | Mandatory PK/metric completeness check |
-| Format / Range Errors Quarantined | 0 | Dates, currency parsing, discount `[0, 1]` |
-| Negative / Zero Sales Quarantined | 0 | Revenue & quantity strictly `> 0` |
-| Exact Row Duplicates Removed | 0 | Full-row deduplication |
-| Business-Key Duplicates Removed | 1 | Duplicate `(Order ID, Product ID, Sales, Qty, Discount, Profit)` |
-| Strings Standardized (Trim / Case) | 16 | Trailing whitespace stripped |
-| Valid Loss-Making Rows Retained | 1,870 | Negative profit from discounting flagged (`IS_LOSS_ORDER = 1`) |
-| **Clean Output Rows** | **9,993** | Loaded into `FACT_SALES` |
-| **Clean Total Sales** | **$2,296,919.4883** | Exact match across Clean CSV, SQL & Dashboard |
+| Raw CSV Rows | 7,084 | College-provided retail & customer dataset |
+| Raw Un-Deduplicated Sales | ₹77,519,271.09 | Includes 84 duplicate rows (₹788,081.82) |
+| **Duplicate Rows Quarantined** | **84** | 61 exact duplicates + 23 format-variant duplicates (same `Transaction_ID`) |
+| Strings Standardized (Case / Typos) | 426 | Normalized `Sth`→`South`, `Nort`→`North`, `M/F/male`→`Male/Female`, casing |
+| Non-ISO Dates Parsed | 952 | 483 `Order_Date` + 469 `Delivery_Date` (`DD-Mon-YYYY`, `DD/MM/YYYY`, `MM-DD-YYYY`) |
+| Discounts Recovered (Null / `<0` / `>1`) | 76 | 71 nulls + 6 invalid (`-0.2`..`2.0`) recovered via `1 - Sales/(Qty*Unit_Price)` (`0.00` residual) |
+| Delivery Dates Remediated | 120 | 106 null + 14 `Delivery < Order` on unique rows imputed via `Delivery_Mode` SLA & flagged |
+| Age Outliers/Nulls Remediated | 146 | Out-of-range (`-12`, `-5`, `-1`, `150`, `180`, `999`) & nulls imputed via Segment median |
+| Missing Income Imputed | 245 | Imputed via `Customer_Segment` median |
+| Missing Rating / Satisfaction Imputed | 585 | Imputed cleanly without dropping valid revenue |
+| **Clean Output Rows (`FACT_SALES`)** | **7,000** | **100% unique `Transaction_ID` (`TXN200001`..`TXN207000`)** |
+| **Clean Total Sales** | **₹76,731,189.27** | **Exact match across Clean CSV, SQL Star Schema & Dashboard** |
 
-### Quarantined Production Record(s)
-| Row ID | Order ID | Product ID | Product Name | Sales | Profit | quarantine_reason |
+### Sample Quarantined Duplicate Transactions (First 10 of 84)
+| Transaction_ID | Customer_ID | Order_Date | Region | Product | Sales | quarantine_reason |
 | --- | --- | --- | --- | --- | --- | --- |
-| 3407 | US-2014-150119 | FUR-CH-10002965 | Global Leather Highback Executive Chair with Pneumatic Height Adjustment, Black | 281.37 | -12.06 | BUSINESS_KEY_DUPLICATE_ROW |
+| TXN202608 | CUST10184 | 2023-02-09 00:00:00 | East | USB-C Hub | 35,590.87 | EXACT_DUPLICATE_ROW |
+| TXN200835 | CUST10271 | 2024-08-22 00:00:00 | South | Bluetooth Speaker | 6,725.25 | EXACT_DUPLICATE_ROW |
+| TXN205342 | CUST11294 | 2023-09-04 00:00:00 | South | Formal Shirt | 1,552.81 | EXACT_DUPLICATE_ROW |
+| TXN203048 | CUST10017 | 2023-11-15 00:00:00 | West | Laptop Stand | 23,393.65 | EXACT_DUPLICATE_ROW |
+| TXN204970 | CUST11582 | 2023-01-09 00:00:00 | East | Printer Ink Cartridge | 1,048.70 | EXACT_DUPLICATE_ROW |
+| TXN200162 | CUST10126 | 2024-07-22 00:00:00 | South | A4 Paper Ream | 3,938.61 | EXACT_DUPLICATE_ROW |
+| TXN205083 | CUST11245 | 2024-04-28 00:00:00 | East | LED Monitor | 5,788.00 | EXACT_DUPLICATE_ROW |
+| TXN203648 | CUST10989 | 2023-05-15 00:00:00 | South | Running Shoes | 2,416.14 | EXACT_DUPLICATE_ROW |
+| TXN206057 | CUST10546 | 2024-08-22 00:00:00 | North | LED Monitor | 11,040.23 | EXACT_DUPLICATE_ROW |
+| TXN205465 | CUST11191 | 2023-01-31 00:00:00 | North | Honey Jar | 2,509.70 | EXACT_DUPLICATE_ROW |
 
 ---
 
 ## 2. Cross-Layer Reconciliation Gate (`<= 0.1%` Acceptance Tolerance)
 
-| Pipeline Layer | Row Count | Total Sales ($) | Variance vs Raw Source | Gate |
+| Pipeline Layer | Row Count | Total Sales (₹) | Variance / Drift | Gate |
 |---|---:|---:|---:|---|
-| 1. Raw Kaggle CSV | 9,994 | $2,297,200.8603 | 0.000000% | Baseline |
-| 2. Quarantined Duplicates | 1 | $281.3720 | Excluded | Logged |
-| 3. Clean Pandas CSV | 9,993 | $2,296,919.4883 | 0.012248% | PASS |
-| 4. SQL Star Schema (`FACT_SALES`) | 9,993 | $2,296,919.4883 | 0.012248% | **PASS** |
-| 5. Region Slicer Sum (`West+East+Central+South`) | 9,993 | $2,296,919.4883 | Drift $0.0000 | **PASS** |
+| 1. Raw CSV (Includes 84 Duplicates) | 7,084 | ₹77,519,271.09 | Gross input | Baseline |
+| 2. Quarantined Duplicate Rows | 84 | ₹788,081.82 | Isolated to `ETL_QUARANTINE_LOG` | Logged |
+| 3. Deduplicated Source Benchmark | 7,000 | ₹76,731,189.27 | Gross Residual: ₹0.0000 | Verified |
+| 4. Clean Pandas CSV & SQL `FACT_SALES` | 7,000 | ₹76,731,189.27 | 0.000000% | **PASS** |
+| 5. Region Slicer Sum (`East+West+South+North`) | 7,000 | ₹76,731,189.27 | Drift: ₹0.0000 | **PASS** |
 
 ---
 
 ## 3. Automated Dirty-Batch Stress Test (`data/test_fixtures/dirty_retail_test_batch.csv`)
 
-To verify resilience beyond the clean Kaggle dataset, a deterministic 116-row corrupted batch was injected with nulls, duplicate rows, negative revenue (`-450.00`, `(125.00)`), negative quantity (`-2`), invalid calendar dates (`13/45/2017`), `Ship Date < Order Date`, unparseable currency text (`N/A_ERR`), unrecognized regions (`Atlantis`), and valid messy-format rows (`"$261.96"`, `"2017-11-08"`, `"  south  "`, missing ZIP / `"5401"`).
+A deterministic 114-row corrupted batch injected additional nulls, negative amounts (`-450.00`, `(125.00)`, `Qty = -2`), impossible calendar dates (`31-02-2024`), unparseable sales (`BAD_NUM`), unrecognized regions (`Atlantis`), and currency formatting (`"₹1,811.40"`):
 
-- **Input Rows:** 116
-- **Valid Rows Retained (including 2 normalized format rows, 1 imputed ZIP `'00000'`, and 1 flagged loss row):** 104
-- **Defective Rows Quarantined:** 12
+- **Input Rows:** 114 | **Valid Rows Retained (normalized & remediated):** 103 | **Defective Rows Quarantined:** 11
 
 | Quarantine Reason Code | Rows Caught | Action |
 |---|---:|---|
 | `NULL_REQUIRED_FIELD` | 3 | Quarantined |
 | `NEGATIVE_OR_ZERO_SALES_OR_QTY` | 3 | Quarantined |
 | `DATA_FORMAT_OR_RANGE_ERROR` | 2 | Quarantined |
-| `SHIP_DATE_BEFORE_ORDER_DATE` | 1 | Quarantined |
-| `INVALID_REGION` | 1 | Quarantined |
-| `EXACT_DUPLICATE_ROW` | 1 | Quarantined |
-| `BUSINESS_KEY_DUPLICATE_ROW` | 1 | Quarantined |
-
----
-
-## 4. Star Schema Fan-Out Prevention Findings
-
-During data profiling of `kaggle_superstore.csv`:
-- **32 `Product ID` values** map to 2 distinct `Product Name` descriptions (1,862 distinct `Product ID`s vs 1,894 distinct `(Product ID, Product Name, Category, Sub-Category)` tuples).
-- **1 `Postal Code`** maps to multiple cities.
-- **Resolution:** Both `DIM_PRODUCT` and `DIM_GEOGRAPHY` use synthetic surrogate integer keys (`PRODUCT_KEY`, `GEO_KEY`) over composite natural keys, guaranteeing `1:N` joins with **zero fact duplication** (`9,993` clean rows = `9,993` fact rows).
+| `EXACT_DUPLICATE_ROW` | 2 | Quarantined |
+| `INVALID_DOMAIN_VALUE` | 1 | Quarantined |
