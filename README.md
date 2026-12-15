@@ -1,6 +1,8 @@
 # Sales Performance Dashboard (Retail & E-Commerce)
 
-An industry-grade, end-to-end **Indian Retail & E-Commerce Sales Analytics & Reconciliation Platform** built on the **7,084-row College Retail Customer Sales CSV (`data/raw/retail_customer_sales_dataset.csv`, 1.28 MB)** using **Python (`pandas`)**, **Oracle SQL (Star Schema DDL, SQL\*Loader, Window Functions, Reconciliation Views)**, **Power BI Project (`.pbip` / TMSL / DAX / Power Query M)**, and an interactive **Streamlit + Plotly Mirror**.
+**Live Interactive Dashboard:** https://sales-performance-dashboard-shaurya.streamlit.app/
+
+An industry-grade, end-to-end **Indian Retail & E-Commerce Sales Analytics & Reconciliation Platform** built on the **7,084-row College Retail Customer Sales CSV (`data/raw/retail_customer_sales_dataset.csv`, 1.28 MB)** using **Python (`pandas`)**, **Oracle SQL (Star Schema DDL, SQL\*Loader, Window Functions, Reconciliation Views)**, **Power BI Project (`.pbip` / TMSL / DAX / Power Query M)**, and a live **Streamlit + Plotly Cloud App**.
 
 After quarantining `84` duplicate transactions (`61` exact + `23` format-variant duplicates totaling `₹788,081.82`), standardizing `426` region/gender casing anomalies (`Sth`, `Nort`, `M`, `F`), parsing `952` non-ISO dates (`DD-Mon-YYYY`, `DD/MM/YYYY`, `MM-DD-YYYY`), mathematically recovering `76` corrupted/null discounts (`0.00` residual), and remediating `120` delivery anomalies, every metric reconciles across **Clean CSV → SQL Star Schema (`FACT_SALES`) → Region Slicer Sum → Interactive Dashboard** with **`0.0000%` drift (`<= 0.1%` gate PASS)** and **`₹0.00` accounting residual** against the raw source.
 
